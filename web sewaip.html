@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Sewa IP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif;}
+body{margin:0;background:#f0f0f0;}
+.app{max-width:390px;min-height:100vh;margin:auto;background:#fff;}
+.page{display:none;padding-bottom:80px;}
+
+.header{
+    background:linear-gradient(180deg,#7B4CFF,#9C7CFF);
+    color:white;padding:20px;
+    border-bottom-left-radius:25px;
+    border-bottom-right-radius:25px;
+    position:relative;
+}
+.back{
+    position:absolute;left:15px;top:18px;
+    width:30px;height:30px;
+    border-radius:50%;border:none;
+    background:white;color:#7B4CFF;font-size:16px;
+}
+.header h2{text-align:center;margin:0;}
+
+.card,.menu{
+    background:white;margin:20px;
+    padding:18px;border-radius:16px;
+    box-shadow:0 4px 10px rgba(0,0,0,.1);
+}
+.menu{margin:15px 20px;}
+
+input{
+    width:100%;padding:12px;margin-top:12px;
+    border-radius:10px;border:1px solid #ccc;
+}
+button{
+    width:100%;padding:12px;margin-top:15px;
+    border:none;border-radius:12px;
+    background:#7B4CFF;color:white;font-size:15px;
+}
+
+.profile-pic{
+    width:90px;height:90px;border-radius:50%;
+    background:#ddd;margin:0 auto 15px;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+}
+.profile-pic img{width:100%;height:100%;object-fit:cover;}
+.preview img{width:120px;border-radius:10px;margin-top:10px;}
+</style>
+
+<script>
+let paketDipilih = "";
+let sudahAjukan = false;
+let riwayat = JSON.parse(localStorage.getItem("riwayatSewaIP")) || [];
+
+function show(p){
+    document.querySelectorAll('.page').forEach(x=>x.style.display='none');
+    document.getElementById(p).style.display='block';
+}
+
+/* REGISTER */
+function register(){
+    if(!regNama.value || !regEmail.value || !regPass.value){
+        alert("Semua data wajib diisi");
+        return;
+    }
+    localStorage.setItem("userSewaIP",
+        JSON.stringify({
+            nama: regNama.value,
+            email: regEmail.value,
+            pass: regPass.value
+        })
+    );
+    alert("Pendaftaran berhasil");
+    show('login');
+}
+
+/* LOGIN */
+function login(){
+    const data = localStorage.getItem("userSewaIP");
+    if(!data){
+        alert("Akun belum terdaftar");
+        return;
+    }
+
+    const user = JSON.parse(data);
+    if(loginEmail.value===user.email && loginPass.value===user.pass){
+        profilNama.innerText = user.nama;
+        profilEmail.innerText = user.email;
+        if(riwayat.length>0) sudahAjukan=true;
+        tampilRiwayat();
+        show('home');
+    }else{
+        alert("Email atau password salah");
+    }
+}
+
+/* STATUS PROTEKSI */
+function bukaStatus(){
+    if(!sudahAjukan){
+        alert("Belum ada pengajuan sewa");
+        return;
+    }
+    updateStatus();
+    const last = riwayat[riwayat.length-1];
+    statusPaket.innerText = last.paket;
+    statusText.innerText = last.status;
+    show('status');
+}
+
+/* PAKET */
+function pilihPaket(p){
+    paketDipilih = p;
+    paketText.innerText = p;
+    show('pengajuan');
+}
+
+function previewKTP(e){
+    ktpPreview.src = URL.createObjectURL(e.target.files[0]);
+}
+
+/* PENGAJUAN */
+function kirimPengajuan(){
+    if(nama.value=="" || ktp.files.length==0){
+        alert("Lengkapi data & upload KTP/KTM");
+        return;
+    }
+
+    sudahAjukan = true;
+    const data = {
+        paket: paketDipilih,
+        tanggal: new Date().toLocaleDateString(),
+        status: "Diproses",
+        waktu: Date.now()
+    };
+
+    riwayat.push(data);
+    localStorage.setItem("riwayatSewaIP", JSON.stringify(riwayat));
+
+    statusPaket.innerText = paketDipilih;
+    statusText.innerText = "Diproses";
+    show('status');
+}
+
+/* STATUS OTOMATIS */
+function updateStatus(){
+    const now = Date.now();
+    riwayat.forEach(r=>{
+        const diff = now - r.waktu;
+        if(diff > 10000) r.status = "Selesai";
+        else if(diff > 5000) r.status = "Aktif";
+    });
+    localStorage.setItem("riwayatSewaIP", JSON.stringify(riwayat));
+}
+
+/* RIWAYAT */
+function tampilRiwayat(){
+    updateStatus();
+    listRiwayat.innerHTML="";
+    riwayat.forEach(r=>{
+        listRiwayat.innerHTML += `
+        <p><strong>${r.paket}</strong></p>
+        <p>${r.tanggal}</p>
+        <p>Status: ${r.status}</p><hr>`;
+    });
+}
+
+/* PROFIL */
+function loadPhoto(e){
+    profileImage.src = URL.createObjectURL(e.target.files[0]);
+}
+</script>
+</head>
+
+<body onload="show('login')">
+<div class="app">
+
+<!-- LOGIN -->
+<div id="login" class="page">
+<div class="header"><h2>SEWA IP</h2></div>
+<div class="card">
+<input id="loginEmail" placeholder="Email">
+<input id="loginPass" type="password" placeholder="Password">
+<button onclick="login()">Masuk</button>
+<button onclick="show('register')">Daftar</button>
+</div>
+</div>
+
+<!-- REGISTER -->
+<div id="register" class="page">
+<div class="header"><h2>SEWA IP</h2></div>
+<div class="card">
+<input id="regNama" placeholder="Nama Lengkap">
+<input id="regEmail" placeholder="Email">
+<input id="regPass" type="password" placeholder="Password">
+<button onclick="register()">Daftar</button>
+</div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="page">
+<div class="header"><h2>Beranda</h2></div>
+<div class="menu"><h3>Pilih Paket</h3><button onclick="show('paket')">Lihat Paket</button></div>
+<div class="menu"><h3>Status</h3><button onclick="bukaStatus()">Lihat Status</button></div>
+<div class="menu"><h3>Riwayat</h3><button onclick="show('riwayat')">Riwayat Pesanan</button></div>
+<div class="menu"><h3>Profil</h3><button onclick="show('profil')">Profil</button></div>
+</div>
+
+<!-- PAKET -->
+<div id="paket" class="page">
+<div class="header"><button class="back" onclick="show('home')">←</button><h2>Paket</h2></div>
+<div class="menu">
+<h4>Paket Mahasiswa</h4>
+<p>Rp150.000 / hari</p>
+<button onclick="pilihPaket('Paket Mahasiswa')">Ajukan</button>
+</div>
+<div class="menu">
+<h4>Paket Kreator</h4>
+<p>Rp300.000 / hari</p>
+<button onclick="pilihPaket('Paket Kreator')">Ajukan</button>
+</div>
+</div>
+
+<!-- PENGAJUAN -->
+<div id="pengajuan" class="page">
+<div class="header"><button class="back" onclick="show('paket')">←</button><h2>Pengajuan</h2></div>
+<div class="card">
+<p><strong id="paketText"></strong></p>
+<input id="nama" placeholder="Nama Lengkap">
+<input placeholder="NIK / NIM">
+<input type="file" id="ktp" accept="image/*" onchange="previewKTP(event)">
+<div class="preview"><img id="ktpPreview"></div>
+<button onclick="kirimPengajuan()">Kirim</button>
+</div>
+</div>
+
+<!-- STATUS -->
+<div id="status" class="page">
+<div class="header"><button class="back" onclick="show('home')">←</button><h2>Status</h2></div>
+<div class="card">
+<p>Paket: <strong id="statusPaket"></strong></p>
+<p>Status: <strong id="statusText"></strong></p>
+</div>
+</div>
+
+<!-- RIWAYAT -->
+<div id="riwayat" class="page">
+<div class="header"><button class="back" onclick="show('home')">←</button><h2>Riwayat</h2></div>
+<div class="card" id="listRiwayat"></div>
+</div>
+
+<!-- PROFIL -->
+<div id="profil" class="page">
+<div class="header"><button class="back" onclick="show('home')">←</button><h2>Profil</h2></div>
+<div class="card" style="text-align:center;">
+<div class="profile-pic"><img id="profileImage"></div>
+<input type="file" accept="image/*" onchange="loadPhoto(event)">
+<p><strong>Nama:</strong> <span id="profilNama"></span></p>
+<p><strong>Email:</strong> <span id="profilEmail"></span></p>
+<button onclick="show('login')">Logout</button>
+</div>
+</div>
+
+</div>
+</body>
+</html>
