@@ -51,6 +51,21 @@ button{
 }
 .profile-pic img{width:100%;height:100%;object-fit:cover;}
 .preview img{width:120px;border-radius:10px;margin-top:10px;}
+
+.stat-box{
+display:flex;
+gap:10px;
+margin:15px;
+}
+.stat{
+flex:1;
+background:#f5f5ff;
+padding:15px;
+border-radius:12px;
+text-align:center;
+}
+.stat h3{margin:0;color:#7B4CFF}
+.stat p{margin:5px 0 0}
 </style>
 
 <script>
@@ -81,23 +96,38 @@ function register(){
 }
 
 /* LOGIN */
-function login(){
-    const data = localStorage.getItem("userSewaIP");
-    if(!data){
-        alert("Akun belum terdaftar");
-        return;
-    }
+let userAktif = null;
 
-    const user = JSON.parse(data);
-    if(loginEmail.value===user.email && loginPass.value===user.pass){
-        profilNama.innerText = user.nama;
-        profilEmail.innerText = user.email;
-        if(riwayat.length>0) sudahAjukan=true;
-        tampilRiwayat();
-        show('home');
-    }else{
-        alert("Email atau password salah");
-    }
+function login(){
+ const role=document.querySelector('input[name="role"]:checked').value;
+
+ if(role==="admin"){
+  if(loginEmail.value==="admin@sewaip.com" && loginPass.value==="admin123"){
+   loadAdmin();
+   show('admin');
+  }else alert("Login admin salah");
+  return;
+ }
+
+ const data=localStorage.getItem("userSewaIP");
+ if(!data){alert("Belum daftar");return;}
+ const u=JSON.parse(data);
+
+ if(loginEmail.value===u.email && loginPass.value===u.pass){
+  userAktif = u; // 🔥 PENTING
+  profilNama.innerText=u.nama;
+  profilEmail.innerText=u.email;
+  show('home');
+ }else alert("Login gagal");
+}
+
+
+/*  CUSTOMER  */
+function pilihPaket(p){
+statusTgl.innerText = last.tglAmbil;
+paketDipilih=p;
+paketText.innerText=p;
+show('pengajuan');
 }
 
 /* STATUS PROTEKSI */
@@ -126,26 +156,34 @@ function previewKTP(e){
 
 /* PENGAJUAN */
 function kirimPengajuan(){
-    if(nama.value=="" || ktp.files.length==0){
-        alert("Lengkapi data & upload KTP/KTM");
-        return;
-    }
+const tglAmbil = document.getElementById("tglAmbil").value;
+  const namaVal = document.getElementById("nama").value;
+  const nikVal = document.getElementById("nik").value;
+  const hpVal = document.getElementById("hp").value;
+  const alamatVal = document.getElementById("alamat").value;
 
-    sudahAjukan = true;
-    const data = {
-        paket: paketDipilih,
-        tanggal: new Date().toLocaleDateString(),
-        status: "Diproses",
-        waktu: Date.now()
-    };
+  if(!namaVal || !nikVal || !hpVal || !alamatVal || ktp.files.length===0){
+    alert("Lengkapi semua data & upload KTP/KTM");
+    return;
+  }
 
-    riwayat.push(data);
-    localStorage.setItem("riwayatSewaIP", JSON.stringify(riwayat));
+  riwayat.push({
+    id:Date.now(),
+    nama:namaVal,
+    email:loginEmail.value,
+    paket:paketDipilih,
+    nik:nikVal,
+    hp:hpVal,
+    alamat:alamatVal,
+    tanggal:new Date().toLocaleDateString(),
+    status:"Menunggu"
+  });
 
-    statusPaket.innerText = paketDipilih;
-    statusText.innerText = "Diproses";
-    show('status');
+  localStorage.setItem("riwayatSewaIP", JSON.stringify(riwayat));
+  alert("Pengajuan berhasil dikirim");
+  show('status');
 }
+
 
 /* STATUS OTOMATIS */
 function updateStatus(){
@@ -156,6 +194,50 @@ function updateStatus(){
         else if(diff > 5000) r.status = "Aktif";
     });
     localStorage.setItem("riwayatSewaIP", JSON.stringify(riwayat));
+}
+function bukaStatus(){
+    const data = riwayat.filter(r => r.email === userAktif.email);
+
+    if(data.length === 0){
+        alert("Belum ada pengajuan");
+        return;
+    }
+
+    const last = data[data.length - 1];
+
+    statusPaket.innerText = last.paket;
+    statusText.innerText = last.status;
+
+    // LOGIKA PEMBAYARAN
+    if(last.status === "Disetujui"){
+        paymentBox.style.display = "block";
+    } else {
+        paymentBox.style.display = "none";
+    }
+
+    show('status');
+}
+function bukaStatus(){
+    const data = riwayat.filter(r => r.email === userAktif.email);
+
+    if(data.length === 0){
+        alert("Belum ada pengajuan");
+        return;
+    }
+
+    const last = data[data.length - 1];
+
+    statusPaket.innerText = last.paket;
+    statusText.innerText = last.status;
+
+    // LOGIKA PEMBAYARAN
+    if(last.status === "Disetujui"){
+        paymentBox.style.display = "block";
+    } else {
+        paymentBox.style.display = "none";
+    }
+
+    show('status');
 }
 
 /* RIWAYAT */
@@ -174,6 +256,50 @@ function tampilRiwayat(){
 function loadPhoto(e){
     profileImage.src = URL.createObjectURL(e.target.files[0]);
 }
+
+/* ADMIN  */
+function loadAdmin(){
+adminList.innerHTML="";
+riwayat.forEach((r,i)=>{
+adminList.innerHTML+=`
+<div class="card">
+<p><b>Nama:</b> ${r.nama}</p>
+<p><b>Email:</b> ${r.email}</p>
+<p><b>Paket:</b> ${r.paket}</p>
+<p><b>NIK/NIM:</b> ${r.nik}</p>
+<p><b>HP:</b> ${r.hp}</p>
+<p><b>Alamat:</b> ${r.alamat}</p>
+<p><b>Pembayaran:</b> ${r.metodeBayar || "-"}</p>
+<p>Status:
+<b class="status-${r.status.toLowerCase()}">${r.status}</b></p>
+<button onclick="approve(${i})">Approve</button>
+<button onclick="tolak(${i})" style="background:#f44336">Tolak</button>
+</div>`;
+});
+function loadAdminHome(){
+let total = riwayat.length;
+let menunggu = riwayat.filter(r=>r.status==="Menunggu").length;
+let disetujui = riwayat.filter(r=>r.status==="Disetujui").length;
+let ditolak = riwayat.filter(r=>r.status==="Ditolak").length;
+
+adminTotal.innerText = total;
+adminMenunggu.innerText = menunggu;
+adminSetuju.innerText = disetujui;
+adminTolak.innerText = ditolak;
+}
+}
+
+function approve(i){
+riwayat[i].status="Disetujui";
+localStorage.setItem("riwayatSewaIP",JSON.stringify(riwayat));
+loadAdmin();
+}
+
+function tolak(i){
+riwayat[i].status="Ditolak";
+localStorage.setItem("riwayatSewaIP",JSON.stringify(riwayat));
+loadAdmin();
+}
 </script>
 </head>
 
@@ -184,6 +310,8 @@ function loadPhoto(e){
 <div id="login" class="page">
 <div class="header"><h2>SEWA IP</h2></div>
 <div class="card">
+<label><input type="radio" name="role" value="customer" checked> Customer</label>
+<label style="margin-left:10px"><input type="radio" name="role" value="admin"> Admin</label>
 <input id="loginEmail" placeholder="Email">
 <input id="loginPass" type="password" placeholder="Password">
 <button onclick="login()">Masuk</button>
@@ -193,9 +321,9 @@ function loadPhoto(e){
 
 <!-- REGISTER -->
 <div id="register" class="page">
-<div class="header"><h2>SEWA IP</h2></div>
+<div class="header"><h2>Daftar</h2></div>
 <div class="card">
-<input id="regNama" placeholder="Nama Lengkap">
+<input id="regNama" placeholder="Nama">
 <input id="regEmail" placeholder="Email">
 <input id="regPass" type="password" placeholder="Password">
 <button onclick="register()">Daftar</button>
@@ -231,21 +359,67 @@ function loadPhoto(e){
 <div class="header"><button class="back" onclick="show('paket')">←</button><h2>Pengajuan</h2></div>
 <div class="card">
 <p><strong id="paketText"></strong></p>
+<label style="margin-top:10px;display:block;">Tanggal Pengambilan</label>
+<input type="date" id="tglAmbil">
 <input id="nama" placeholder="Nama Lengkap">
-<input placeholder="NIK / NIM">
-<input type="file" id="ktp" accept="image/*" onchange="previewKTP(event)">
-<div class="preview"><img id="ktpPreview"></div>
+<input id="nik" placeholder="NIK / NIM">
+<input id="hp" placeholder="No HP">
+<input id="alamat" placeholder="Alamat Lengkap">
+<input type="file" id="ktp" accept="image/*">
 <button onclick="kirimPengajuan()">Kirim</button>
 </div>
 </div>
 
 <!-- STATUS -->
 <div id="status" class="page">
-<div class="header"><button class="back" onclick="show('home')">←</button><h2>Status</h2></div>
+<div class="header">
+<button class="back" onclick="show('home')">←</button>
+<h2>Status Sewa</h2>
+</div>
+
 <div class="card">
 <p>Paket: <strong id="statusPaket"></strong></p>
 <p>Status: <strong id="statusText"></strong></p>
+
+<!-- PEMBAYARAN (SEMBUNYI DULU) -->
+<div id="paymentBox" style="display:none;margin-top:20px">
+<h3>Pembayaran</h3>
+
+<select id="metodeBayar">
+<option value="">Pilih Metode</option>
+<option value="Transfer Bank">Transfer Bank</option>
+<option value="E-Wallet">E-Wallet</option>
+</select>
+
+<button onclick="bayar()">Bayar Sekarang</button>
 </div>
+</div>
+</div>
+
+
+<!-- PEMBAYARAN -->
+<div id="pembayaran" class="page">
+  <div class="header">
+    <button class="back" onclick="show('status')">←</button>
+    <h2>Pembayaran</h2>
+  </div>
+
+  <div class="card">
+    <p><b>Paket:</b> <span id="payPaket"></span></p>
+    <p><b>Tanggal Ambil:</b> <span id="payTanggal"></span></p>
+
+    <label>Pilih Metode Pembayaran</label>
+    <select id="metodeBayar" style="width:100%;padding:12px;border-radius:10px;">
+      <option value="">-- Pilih --</option>
+	  <option value="COD">COD</option>
+      <option value="Transfer BCA">Transfer BCA</option>
+      <option value="Transfer BRI">Transfer BRI</option>
+      <option value="DANA">DANA</option>
+      <option value="OVO">OVO</option>
+      <option value="GOPAY">GOPAY</option>
+    </select>
+    <button onclick="konfirmasiPembayaran()">Konfirmasi Pembayaran</button>
+  </div>
 </div>
 
 <!-- RIWAYAT -->
@@ -263,6 +437,47 @@ function loadPhoto(e){
 <p><strong>Nama:</strong> <span id="profilNama"></span></p>
 <p><strong>Email:</strong> <span id="profilEmail"></span></p>
 <button onclick="show('login')">Logout</button>
+</div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="page">
+<div class="header"><h2>Admin Panel</h2></div>
+<div class="card" id="adminList"></div>
+</div>
+
+<!-- ADMIN HOME -->
+<div id="adminHome" class="page">
+<div class="header"><h2>Admin Dashboard</h2></div>
+
+<div class="stat-box">
+<div class="stat">
+<h3 id="adminTotal">0</h3>
+<p>Total</p>
+</div>
+<div class="stat">
+<h3 id="adminMenunggu">0</h3>
+<p>Menunggu</p>
+</div>
+</div>
+
+<div class="stat-box">
+<div class="stat">
+<h3 id="adminSetuju">0</h3>
+<p>Disetujui</p>
+</div>
+<div class="stat">
+<h3 id="adminTolak">0</h3>
+<p>Ditolak</p>
+</div>
+</div>
+
+<div class="menu">
+<button onclick="loadAdmin();show('admin')">Lihat Pengajuan</button>
+</div>
+
+<div class="menu">
+<button onclick="show('login')" style="background:#f44336">Logout</button>
 </div>
 </div>
 
